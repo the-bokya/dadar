@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+.uv-cache/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# rqlite binary (downloaded by scripts/install_rqlite.sh)
+bin/
+
+# node-instance runtime state (stage script writes here)
+stage/
+
+# per-node-folder runtime state when init'd inside the repo
+.node_id
+config.toml
+rqlite-data/
+logs/
+
+# editor
+.idea/
+.vscode/

@@ -1,0 +1,88 @@
+import pytest
+
+from dadar.orm import ORM
+
+
+class Items(ORM):
+    name = "items"
+    fields = {
+        "id": "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "title": "TEXT NOT NULL",
+        "qty": "INTEGER NOT NULL DEFAULT 0",
+    }
+
+
+@pytest.fixture
+def items(client):
+    t = Items(client)
+    t.create_table()
+    yield t
+    t.drop_table()
+
+
+def test_insert_then_get(items):
+    new_id = items.docs.insert({"title": "milk", "qty": 2})
+    assert new_id is not None
+    row = items.docs.get(where={"title": "milk"})
+    assert row is not None
+    assert row.title == "milk"
+    assert row.qty == 2
+
+
+def test_get_returns_none_for_no_match(items):
+    assert items.docs.get(where={"title": "nope"}) is None
+
+
+def test_get_all_empty(items):
+    assert items.docs.get_all() == []
+
+
+def test_get_all_filtered(items):
+    items.docs.insert({"title": "a", "qty": 1})
+    items.docs.insert({"title": "b", "qty": 1})
+    items.docs.insert({"title": "c", "qty": 2})
+    twos = items.docs.get_all(where={"qty": 2})
+    assert len(twos) == 1
+    assert twos[0].title == "c"
+
+
+def test_insert_bulk(items):
+    ids = items.docs.insert_bulk([
+        {"title": "x", "qty": 1},
+        {"title": "y", "qty": 2},
+        {"title": "z", "qty": 3},
+    ])
+    assert len(ids) == 3
+    assert all(i is not None for i in ids)
+    assert len(items.docs.get_all()) == 3
+
+
+def test_update(items):
+    items.docs.insert({"title": "milk", "qty": 2})
+    affected = items.docs.update(where={"title": "milk"}, set={"qty": 5})
+    assert affected == 1
+    assert items.docs.get(where={"title": "milk"}).qty == 5
+
+
+def test_update_many_rows(items):
+    items.docs.insert_bulk([{"title": "a", "qty": 1}, {"title": "b", "qty": 1}])
+    affected = items.docs.update(where={"qty": 1}, set={"qty": 9})
+    assert affected == 2
+
+
+def test_update_requires_set(items):
+    with pytest.raises(ValueError):
+        items.docs.update(where={"title": "milk"}, set={})
+
+
+def test_delete(items):
+    items.docs.insert({"title": "milk", "qty": 2})
+    affected = items.docs.delete(where={"title": "milk"})
+    assert affected == 1
+    assert items.docs.get(where={"title": "milk"}) is None
+
+
+def test_delete_refuses_empty_where(items):
+    items.docs.insert({"title": "milk", "qty": 2})
+    with pytest.raises(ValueError):
+        items.docs.delete(where={})

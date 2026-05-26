@@ -1,0 +1,74 @@
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import httpx
+
+from dadar.config import NodeConfig
+
+
+def binary_path() -> Path:
+    """Locate the rqlited binary. Searches `<repo>/bin/` then $PATH."""
+    repo_bin = Path(__file__).resolve().parents[3] / "bin" / "rqlited"
+    if repo_bin.exists():
+        return repo_bin
+    for p in os.environ.get("PATH", "").split(":"):
+        candidate = Path(p) / "rqlited"
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError("rqlited not found. Run scripts/install_rqlite.sh")
+
+
+def start(cfg: NodeConfig, node_id: str) -> subprocess.Popen:
+    cfg.data_dir.mkdir(parents=True, exist_ok=True)
+    cfg.logs_dir.mkdir(parents=True, exist_ok=True)
+    args = _build_args(cfg, node_id)
+    log = (cfg.logs_dir / "rqlited.log").open("a")
+    return subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT)
+
+
+def _build_args(cfg: NodeConfig, node_id: str) -> list[str]:
+    args = [
+        str(binary_path()),
+        "-node-id", node_id,
+        "-http-addr", f"127.0.0.1:{cfg.rqlite_http_port}",
+        "-raft-addr", f"127.0.0.1:{cfg.rqlite_raft_port}",
+    ]
+    if cfg.join:
+        args += ["-join", _normalize_join(cfg.join)]
+    args.append(str(cfg.data_dir))
+    return args
+
+
+def _normalize_join(addr: str) -> str:
+    """rqlited -join wants host:port, not a URL. Accept either form from callers."""
+    for prefix in ("http://", "https://"):
+        if addr.startswith(prefix):
+            return addr[len(prefix):].rstrip("/")
+    return addr
+
+
+def wait_for_ready(cfg: NodeConfig, timeout: float = 30.0) -> None:
+    """Poll /readyz until rqlite is leader-elected and ready to accept queries."""
+    deadline = time.monotonic() + timeout
+    url = f"{cfg.rqlite_url}/readyz"
+    while time.monotonic() < deadline:
+        try:
+            if httpx.get(url, timeout=1.0).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.2)
+    raise TimeoutError(f"rqlite did not become ready within {timeout}s at {url}")
+
+
+def stop(proc: subprocess.Popen, timeout: float = 5.0) -> None:
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
