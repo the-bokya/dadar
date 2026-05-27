@@ -22,6 +22,7 @@ items.create_table()
 items.docs.insert({"title": "milk", "qty": 2})
 row = items.docs.get(where={"title": "milk"})            # → Items instance or None
 all_rows = items.docs.get_all(where={"qty": 2})          # → list[Items]
+page = items.docs.get_all(limit=20, offset=40)           # → list[Items], rows 41-60
 items.docs.update(where={"title": "milk"}, set={"qty": 5})
 items.docs.delete(where={"title": "milk"})
 items.docs.insert_bulk([{"title": "a"}, {"title": "b"}])

@@ -12,8 +12,13 @@ class Docs:
     def get(self, where: dict[str, Any]):
         return get.run(self.orm, where)
 
-    def get_all(self, where: dict[str, Any] | None = None) -> list:
-        return get_all.run(self.orm, where)
+    def get_all(
+        self,
+        where: dict[str, Any] | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> list:
+        return get_all.run(self.orm, where, limit, offset)
 
     def insert(self, values: dict[str, Any]) -> int | None:
         return insert.run(self.orm, values)

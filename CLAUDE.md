@@ -77,6 +77,7 @@ items.create_table()
 items.docs.insert({"title": "milk", "qty": 2})
 items.docs.get(where={"title": "milk"})           # one row -> Items instance
 items.docs.get_all(where={"qty": 2})              # many rows -> list[Items]
+items.docs.get_all(limit=20, offset=40)           # paged read -> list[Items]
 items.docs.update(where={"title": "milk"}, set={"qty": 5})
 items.docs.delete(where={"title": "milk"})
 items.docs.insert_bulk([{...}, {...}])

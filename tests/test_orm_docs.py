@@ -46,6 +46,32 @@ def test_get_all_filtered(items):
     assert twos[0].title == "c"
 
 
+def test_get_all_limit(items):
+    items.docs.insert_bulk([{"title": t, "qty": 0} for t in ["a", "b", "c", "d"]])
+    page = items.docs.get_all(limit=2)
+    assert len(page) == 2
+
+
+def test_get_all_offset(items):
+    items.docs.insert_bulk([{"title": t, "qty": 0} for t in ["a", "b", "c", "d"]])
+    rest = items.docs.get_all(offset=2)
+    assert [r.title for r in rest] == ["c", "d"]
+
+
+def test_get_all_limit_and_offset(items):
+    items.docs.insert_bulk([{"title": t, "qty": 0} for t in ["a", "b", "c", "d"]])
+    page = items.docs.get_all(limit=2, offset=1)
+    assert [r.title for r in page] == ["b", "c"]
+
+
+def test_get_all_limit_with_where(items):
+    items.docs.insert_bulk([{"title": t, "qty": 1} for t in ["a", "b", "c"]])
+    items.docs.insert({"title": "z", "qty": 9})
+    page = items.docs.get_all(where={"qty": 1}, limit=2)
+    assert len(page) == 2
+    assert all(r.qty == 1 for r in page)
+
+
 def test_insert_bulk(items):
     ids = items.docs.insert_bulk([
         {"title": "x", "qty": 1},
