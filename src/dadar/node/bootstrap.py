@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 
 from dadar.config import NodeConfig
-from dadar.orm import Client
-from dadar.tables import ALL, Nodes
+from dadar.orm import ORM, Client
+from dadar.tables import CORE, Nodes
 
 
-def ensure_tables(client: Client) -> None:
-    for table_cls in ALL:
+def ensure_tables(client: Client, tables: list[type[ORM]] | None = None) -> None:
+    """Create every table in `CORE` plus any extras the downstream app declares."""
+    for table_cls in CORE + (tables or []):
         table_cls(client).create_table()
 
 

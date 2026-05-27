@@ -1,12 +1,11 @@
 # tables/
 
-Table model definitions. Each file is one table.
+Core tables shipped with dadar. Downstream apps put their own tables in
+their own package and register them via `DadarApp` (see `dadar/app.py`).
 
-- `nodes.py` — `Nodes` table: cluster membership. Inserted on first boot of each node.
-- `items.py` — `Items` table: demo CRUD target, exercises the ORM.
-- `__init__.py` — `ALL` registry: list of table classes to auto-create at node boot.
+- `nodes.py` — `Nodes` table: cluster registry. Required.
+- `__init__.py` — exports `CORE = [Nodes]`. Used by `bootstrap.ensure_tables`
+  as the default when no downstream app is configured.
 
-To add a new table:
-1. Add `mytable.py` with a class inheriting `ORM` (set `name`, `fields`).
-2. Append it to `ALL` in `__init__.py`.
-3. `dadar run` will `CREATE TABLE IF NOT EXISTS` it on next boot.
+Do not add demo or domain tables here. Put them in a downstream project, or in
+`examples/widgets/` if you want to ship a reference app.

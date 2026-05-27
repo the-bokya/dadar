@@ -3,7 +3,8 @@ from pydantic import BaseModel
 
 from dadar.api.deps import get_client
 from dadar.orm import Client
-from dadar.tables import Items
+
+from widgets.tables import Items
 
 router = APIRouter(prefix="/items")
 

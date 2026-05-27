@@ -1,4 +1,7 @@
-"""Two-node cluster: write on node1, read on node2."""
+"""Two-node cluster: write on node1, read on node2.
+
+Uses an inline test-only table so the test isn't coupled to any downstream app.
+"""
 import socket
 import time
 
@@ -7,8 +10,15 @@ import pytest
 
 from dadar.config import NodeConfig
 from dadar.node import bootstrap, rqlite_proc
-from dadar.orm import Client
-from dadar.tables import Items
+from dadar.orm import ORM, Client
+
+
+class Widgets(ORM):
+    name = "widgets"
+    fields = {
+        "id": "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "name": "TEXT NOT NULL",
+    }
 
 
 def _free_port() -> int:
@@ -55,11 +65,10 @@ def test_write_on_one_replicates_to_other(cluster):
     n1, n2 = cluster
     c1 = Client(n1.rqlite_url)
     c2 = Client(n2.rqlite_url)
-    bootstrap.ensure_tables(c1)
-    Items(c1).docs.insert({"title": "milk", "qty": 2})
-    # strong-consistency read on the follower picks up replicated write
-    row = Items(c2).docs.get(where={"title": "milk"})
+    bootstrap.ensure_tables(c1, tables=[Widgets])
+    Widgets(c1).docs.insert({"name": "milk"})
+    row = Widgets(c2).docs.get(where={"name": "milk"})
     assert row is not None
-    assert row.qty == 2
+    assert row.name == "milk"
     c1.close()
     c2.close()

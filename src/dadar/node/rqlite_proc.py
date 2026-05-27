@@ -9,15 +9,37 @@ from dadar.config import NodeConfig
 
 
 def binary_path() -> Path:
-    """Locate the rqlited binary. Searches `<repo>/bin/` then $PATH."""
-    repo_bin = Path(__file__).resolve().parents[3] / "bin" / "rqlited"
-    if repo_bin.exists():
-        return repo_bin
+    """Locate the rqlited binary.
+
+    Search order:
+      1. $DADAR_RQLITED env var (explicit override)
+      2. <cwd>/bin/rqlited
+      3. walk up from cwd for the nearest bin/rqlited (downstream repo root)
+      4. <dadar package>/../../../bin/rqlited (dadar's own editable checkout)
+      5. $PATH
+    """
+    override = os.environ.get("DADAR_RQLITED")
+    if override:
+        p = Path(override)
+        if p.exists():
+            return p
+        raise FileNotFoundError(f"DADAR_RQLITED points to missing file: {p}")
+    cwd = Path.cwd()
+    for d in [cwd, *cwd.parents]:
+        candidate = d / "bin" / "rqlited"
+        if candidate.exists():
+            return candidate
+    dadar_repo_bin = Path(__file__).resolve().parents[3] / "bin" / "rqlited"
+    if dadar_repo_bin.exists():
+        return dadar_repo_bin
     for p in os.environ.get("PATH", "").split(":"):
         candidate = Path(p) / "rqlited"
         if candidate.exists():
             return candidate
-    raise FileNotFoundError("rqlited not found. Run scripts/install_rqlite.sh")
+    raise FileNotFoundError(
+        "rqlited not found. Set $DADAR_RQLITED, run scripts/install_rqlite.sh, "
+        "or install rqlite system-wide."
+    )
 
 
 def start(cfg: NodeConfig, node_id: str) -> subprocess.Popen:

@@ -10,6 +10,7 @@ from dadar.cli import (
     stop_cmd,
     test_cmd,
 )
+from dadar.cli.table import group as table_group
 
 
 @click.group()
@@ -19,6 +20,7 @@ def cli() -> None:
 
 for mod in (init_cmd, run_cmd, status_cmd, shell_cmd, stop_cmd, logs_cmd, test_cmd, stage_cmd):
     cli.add_command(mod.cmd)
+cli.add_command(table_group)
 
 
 def main() -> None:

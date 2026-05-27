@@ -4,11 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Dadar is a FastAPI app backed by an rqlite raft cluster. Every Dadar **node** is a single OS process tree that supervises:
+Dadar is a **framework**: a FastAPI app backed by an rqlite raft cluster.
+Downstream projects depend on it as a library, declare their tables and
+routers via a small `DadarApp` object, and run the bundled `dadar` CLI
+unchanged. Every Dadar **node** is a single OS process tree that supervises:
 1. An `rqlited` subprocess (rqlite's daemon) — joins one shared raft cluster
 2. A `uvicorn` FastAPI app that talks to the **local** rqlite over HTTP
 
-All nodes share one logical database (replicated via raft). The FastAPI app uses a small custom ORM that translates Python calls into rqlite HTTP queries.
+Core (this repo) ships: the ORM, the rqlite supervisor, the bootstrap, the
+core API (`/health`, `/nodes`), the `nodes` table, and the `dadar` CLI.
+
+Downstream (your app) ships: domain tables, domain routers, and a small
+`app.py` exporting `app = DadarApp(tables=[...], routers=[...])`. Wired
+together via `[tool.dadar]` in the downstream `pyproject.toml`. See
+`examples/widgets/` for a complete reference.
 
 Named after Dadar station in Mumbai (handles a lot of distributed traffic). Take the naming seriously.
 
@@ -45,12 +54,15 @@ All commands assume you've run `uv sync` once at the repo root.
 
 ```
 src/dadar/
+├── app.py      # `DadarApp` (downstream contract) + pyproject discovery
 ├── cli/        # `dadar` subcommands, one file per command
 ├── orm/        # ORM over rqlite — client, types, ddl, docs/{get,insert,update,delete,...}
 ├── node/       # node identity (.node_id), rqlite subprocess supervisor, on-boot bootstrap
-├── api/        # FastAPI app factory + routers (health, nodes, items)
-├── tables/     # Table models (subclasses of ORM); registered for auto-create at boot
+├── api/        # core FastAPI app factory + routers (health, nodes); accepts user_routers
+├── tables/     # CORE = [Nodes]. Downstream tables live in downstream packages.
 └── config.py   # load `config.toml` from the node folder
+
+examples/widgets/    # reference downstream app — tables, routers, app.py
 ```
 
 The **ORM** is the load-bearing piece. A table is a class:
@@ -82,18 +94,35 @@ items.drop_table()
 5. Start uvicorn against the ORM client pointed at local rqlite
 6. Catch SIGINT/SIGTERM, shut down uvicorn, then rqlited, in order
 
-### One-shot install
+### Downstream app contract
+
+A downstream project's `pyproject.toml` contains:
+
+```toml
+[tool.dadar]
+app = "myapp.app"            # importable module exporting `app: DadarApp`
+tables_dir = "myapp/tables"  # where `dadar table new` scaffolds
+```
+
+`dadar run` walks up from the node folder, finds the pyproject, imports the
+module, and uses its `app` symbol. `bootstrap.ensure_tables(client,
+app.tables)` runs CORE + downstream tables. `api.build(client, node_id,
+user_routers=app.routers)` mounts core + downstream routers.
+
+If no `[tool.dadar].app` is reachable, dadar runs with CORE only (`/health`,
+`/nodes`, `nodes` table). Useful for trying dadar standalone, not for
+production.
+
+### One-shot install (dadar contributor)
 
 ```
 git clone <repo> && cd dadar
 uv sync
 scripts/install_rqlite.sh    # idempotent
-mkdir n1 && cd n1
-uv run dadar init
-uv run dadar run --bootstrap
+cd examples/widgets && uv sync && uv run dadar stage 3
 ```
 
-For multi-node testing, skip the manual dance and use `uv run dadar stage 3`.
+For your own app, see `instructions.md` "Building your own app on top of Dadar".
 
 ## Gotchas
 

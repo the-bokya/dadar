@@ -1,15 +1,23 @@
 # api/
 
-The FastAPI app exposed by each Dadar node.
+The core FastAPI app for a Dadar node. Downstream apps add their own routers
+via `DadarApp.routers`.
 
 ## What's here
 
-- `app.py` — `build(client, node_id)` factory. Returns a `FastAPI` with all routers mounted. The `client` (an `orm.Client`) and `node_id` are stashed in `app.state` so routers can pull them via `Depends`.
+- `app.py` — `build(client, node_id, user_routers=[])` factory. Mounts the
+  core routers (health, nodes) and any downstream routers, then returns the
+  `FastAPI`. The `client` and `node_id` are stashed in `app.state` so any
+  router can pull them via `Depends`.
 - `deps.py` — small `Depends` helpers (`get_client`, `get_node_id`).
 - `health.py` — `GET /health` → `{ok, node_id}`.
-- `nodes.py` — `GET /nodes` → list every row in the `nodes` table (cluster view from the local replica).
-- `items.py` — `GET /items`, `POST /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}`. Demo endpoints exercising the ORM.
+- `nodes.py` — `GET /nodes` → list every row in the `nodes` table.
 
 ## Conventions
 
-Routers contain HTTP plumbing only — no SQL. They call into ORM models from `dadar.tables`. If a route needs a query the ORM can't express, it adds it to `client.query(...)` inline, never reaches around into `orm.docs.*` to monkeypatch.
+Routers contain HTTP plumbing only — no SQL. They call into ORM models. If
+a route needs a query the ORM can't express, use `client.query(...)` inline.
+
+For domain endpoints (your `/widgets`, `/orders`, etc.), put them in *your*
+package's `routers/` directory and add them to your `DadarApp.routers`.
+Don't add them here.

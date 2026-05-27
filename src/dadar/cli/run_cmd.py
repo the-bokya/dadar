@@ -26,14 +26,17 @@ def cmd(bootstrap, join, http_port, rqlite_http_port, rqlite_raft_port) -> None:
 
 def _run(cfg) -> None:
     from dadar.api import build
+    from dadar.app import discover
     from dadar.node import supervisor
     import uvicorn
 
-    running = supervisor.start(cfg)
+    user_app = discover(cfg.folder)
+    running = supervisor.start(cfg, user_app=user_app)
     _write_pid(cfg.folder, os.getpid())
-    click.echo(f"node {running.node_id} → rqlite :{cfg.rqlite_http_port} / api :{cfg.http_port}")
+    extras = f" + {len(user_app.tables)} table(s), {len(user_app.routers)} router(s)" if user_app.tables or user_app.routers else ""
+    click.echo(f"node {running.node_id} → rqlite :{cfg.rqlite_http_port} / api :{cfg.http_port}{extras}")
 
-    app = build(running.client, running.node_id)
+    app = build(running.client, running.node_id, user_routers=user_app.routers)
     try:
         uvicorn.run(app, host="127.0.0.1", port=cfg.http_port, log_config=None)
     finally:

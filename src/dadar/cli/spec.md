@@ -14,6 +14,9 @@ The `dadar` CLI. One file per subcommand, dispatched from `main.py`.
 | `logs_cmd.py` | `dadar logs [-f]` | tails `logs/*.log`. |
 | `stage_cmd.py` | `dadar stage <n>` | Creates `./stage/node{1..n}/`, picks port triplets, starts node1 bootstrap, others join. Uses `tmux` if installed. |
 | `test_cmd.py` | `dadar test` | `pytest -x -ra` |
+| `table/list_cmd.py` | `dadar table list` | Print all tables in the local rqlite (skips `sqlite_*` internal ones). |
+| `table/new_cmd.py` | `dadar table new <name>` | Scaffold `src/dadar/tables/<name>.py` with a starter ORM model. Picked up by auto-discovery on next `dadar run`. |
+| `table/drop_cmd.py` | `dadar table drop <name> [-y]` | `DROP TABLE IF EXISTS <name>` against the local node. Prompts for confirmation unless `-y`. Replicates cluster-wide via raft. |
 
 ## Conventions
 
