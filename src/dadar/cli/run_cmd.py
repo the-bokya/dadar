@@ -36,7 +36,12 @@ def _run(cfg) -> None:
     extras = f" + {len(user_app.tables)} table(s), {len(user_app.routers)} router(s)" if user_app.tables or user_app.routers else ""
     click.echo(f"node {running.node_id} → rqlite :{cfg.rqlite_http_port} / api :{cfg.http_port}{extras}")
 
-    app = build(running.client, running.node_id, user_routers=user_app.routers)
+    app = build(
+        running.client, running.node_id,
+        user_routers=user_app.routers,
+        on_startup=user_app.on_startup,
+        on_shutdown=user_app.on_shutdown,
+    )
     try:
         uvicorn.run(app, host="127.0.0.1", port=cfg.http_port, log_config=None)
     finally:

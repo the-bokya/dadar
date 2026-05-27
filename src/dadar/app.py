@@ -25,6 +25,8 @@ from dadar.orm import ORM
 class DadarApp:
     tables: list[type[ORM]] = field(default_factory=list)
     routers: list[APIRouter] = field(default_factory=list)
+    on_startup: list = field(default_factory=list)
+    on_shutdown: list = field(default_factory=list)
 
 
 def discover(start: Path) -> DadarApp:
