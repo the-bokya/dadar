@@ -15,10 +15,12 @@ class Docs:
     def get_all(
         self,
         where: dict[str, Any] | None = None,
+        sort_by: str | None = None,
+        ascending: bool = True,
         limit: int | None = None,
         offset: int | None = None,
     ) -> list:
-        return get_all.run(self.orm, where, limit, offset)
+        return get_all.run(self.orm, where, sort_by, ascending, limit, offset)
 
     def insert(self, values: dict[str, Any]) -> int | None:
         return insert.run(self.orm, values)

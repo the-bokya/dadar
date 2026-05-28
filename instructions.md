@@ -113,6 +113,7 @@ items.docs.insert_bulk([{"title": "a"}, {"title": "b"}])  # → [ids]
 items.docs.get(where={"id": 1})                           # → Items instance | None
 items.docs.get_all(where={"qty": 2})                      # → list[Items]
 items.docs.get_all()                                      # → list[Items]
+items.docs.get_all(sort_by="qty", ascending=False)        # → list[Items] (ordered)
 items.docs.get_all(limit=20, offset=40)                   # → list[Items] (paged)
 items.docs.update(where={"id": 1}, set={"qty": 9})        # → rows_affected
 items.docs.delete(where={"id": 1})                        # → rows_affected

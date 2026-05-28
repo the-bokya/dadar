@@ -13,9 +13,10 @@ docs/
 ├── __init__.py     # re-exports `Docs`
 ├── accessor.py     # `Docs` class — the `.docs` attribute on an ORM
 ├── where.py        # build('') a parameterised equality WHERE clause
+├── sort.py         # build ORDER BY tail for `get_all`
 ├── paginate.py     # build LIMIT/OFFSET tail for `get_all`
 ├── get.py          # SELECT ... LIMIT 1 → one instance or None
-├── get_all.py      # SELECT ... [LIMIT ? OFFSET ?] → list[instance]
+├── get_all.py      # SELECT ... [ORDER BY ...] [LIMIT ? OFFSET ?] → list[instance]
 ├── insert.py       # INSERT one row → last_insert_id
 ├── insert_bulk.py  # INSERT many rows in one batch → list[last_insert_id]
 ├── update.py       # UPDATE ... SET ... WHERE ... → rows_affected
@@ -36,7 +37,7 @@ binds it to `self.docs`. Every method just calls the matching module's
 | Method | Module | Signature |
 |---|---|---|
 | `get(where)` | `get.py` | `dict → ORM \| None` |
-| `get_all(where=None, limit=None, offset=None)` | `get_all.py` | `(dict\|None, int\|None, int\|None) → list[ORM]` |
+| `get_all(where=None, sort_by=None, ascending=True, limit=None, offset=None)` | `get_all.py` | `(dict\|None, str\|None, bool, int\|None, int\|None) → list[ORM]` |
 | `insert(values)` | `insert.py` | `dict → int \| None` |
 | `insert_bulk(rows)` | `insert_bulk.py` | `list[dict] → list[int \| None]` |
 | `update(where, set)` | `update.py` | `(dict, dict) → int` |
@@ -59,6 +60,20 @@ caller can blindly concatenate.
 
 This is the only place WHERE-clause building happens. `get`, `get_all`,
 `update`, and `delete` all call it.
+
+## The `sort` helper (`sort.py`)
+
+```python
+def build(sort_by: str | None, ascending: bool = True) -> str:
+    """ORDER BY tail. Returns '' if sort_by is None."""
+```
+
+Only `get_all` uses this. Emits ` ORDER BY {col} ASC|DESC`, or `''` when
+`sort_by` is `None` so the caller can blindly concatenate. Unlike
+`where`/`paginate` it returns a bare string (no params): SQL forbids `?`
+for identifiers, so the column name is interpolated directly — same trust
+model as `where.py`'s column keys. No validation of the column name or
+the row count; a bad column surfaces as an rqlite error.
 
 ## The `paginate` helper (`paginate.py`)
 
@@ -90,13 +105,16 @@ Each action stays well under twelve lines. The recipe is the same:
 `SELECT * FROM {orm.name}{WHERE} LIMIT 1`. Returns
 `type(orm).from_row(rows[0])` if any row came back, else `None`.
 
-### `get_all.run(orm, where=None, limit=None, offset=None)`
+### `get_all.run(orm, where=None, sort_by=None, ascending=True, limit=None, offset=None)`
 
-`SELECT * FROM {orm.name}{WHERE}{LIMIT/OFFSET}`. Returns
+`SELECT * FROM {orm.name}{WHERE}{ORDER BY}{LIMIT/OFFSET}` — clause order
+matters; SQL wants `ORDER BY` before `LIMIT`. Returns
 `[type(orm).from_row(r) for r in rows]`. With no `where`, returns the
 whole table — pass `limit` (and optionally `offset`) for paging when the
 table is large. `offset` without `limit` is allowed and emits
-`LIMIT -1 OFFSET ?` so SQLite returns everything past the offset.
+`LIMIT -1 OFFSET ?` so SQLite returns everything past the offset. Pass
+`sort_by="col"` for a deterministic order (`ascending=False` for
+descending); without it, row order is whatever rqlite returns.
 
 ### `insert.run(orm, values)`
 
@@ -145,15 +163,15 @@ empty — to wipe a table, call `orm.drop_table()` explicitly. Returns
 
 If this directory vanishes, you can rebuild it by:
 
-1. Create `where.py` and `paginate.py` first — `get_all` needs both, the
-   rest need `where`.
+1. Create `where.py`, `sort.py`, and `paginate.py` first — `get_all`
+   needs all three, the rest need `where`.
 2. Then `insert.py` and `insert_bulk.py` (no clause deps, just
    `to_sql`).
 3. Then `get.py`, `get_all.py`, `update.py`, `delete.py` — all
-   `where`-clients; `get_all` additionally uses `paginate`.
+   `where`-clients; `get_all` additionally uses `sort` and `paginate`.
 4. Then `accessor.py` — pure delegation, one method per module.
 5. `__init__.py` re-exports `Docs`.
 6. Tests live in `tests/test_orm_docs.py` and run against a real
    `rqlited`. Every action gets at least one happy-path test plus the
    guard cases (`update` with empty `set`, `delete` with empty `where`,
-   `get_all` with `limit`/`offset`).
+   `get_all` with `limit`/`offset`/`sort_by`).

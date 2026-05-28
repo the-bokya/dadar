@@ -72,6 +72,31 @@ def test_get_all_limit_with_where(items):
     assert all(r.qty == 1 for r in page)
 
 
+def test_get_all_sort_ascending(items):
+    items.docs.insert_bulk([{"title": t, "qty": q} for t, q in [("a", 3), ("b", 1), ("c", 2)]])
+    rows = items.docs.get_all(sort_by="qty")
+    assert [r.qty for r in rows] == [1, 2, 3]
+
+
+def test_get_all_sort_descending(items):
+    items.docs.insert_bulk([{"title": t, "qty": q} for t, q in [("a", 3), ("b", 1), ("c", 2)]])
+    rows = items.docs.get_all(sort_by="qty", ascending=False)
+    assert [r.qty for r in rows] == [3, 2, 1]
+
+
+def test_get_all_sort_with_where(items):
+    items.docs.insert_bulk([{"title": t, "qty": 1} for t in ["c", "a", "b"]])
+    items.docs.insert({"title": "z", "qty": 9})
+    rows = items.docs.get_all(where={"qty": 1}, sort_by="title")
+    assert [r.title for r in rows] == ["a", "b", "c"]
+
+
+def test_get_all_sort_with_limit(items):
+    items.docs.insert_bulk([{"title": t, "qty": q} for t, q in [("a", 3), ("b", 1), ("c", 2)]])
+    rows = items.docs.get_all(sort_by="qty", ascending=False, limit=2)
+    assert [r.qty for r in rows] == [3, 2]
+
+
 def test_insert_bulk(items):
     ids = items.docs.insert_bulk([
         {"title": "x", "qty": 1},
