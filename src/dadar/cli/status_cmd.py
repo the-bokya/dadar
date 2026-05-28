@@ -24,6 +24,9 @@ def cmd() -> None:
     click.echo(json.dumps({
         "node_id": node_id,
         "folder": str(folder),
+        "host": cfg.host,
+        "public_host": cfg.public_host,
+        "domain": cfg.domain,
         "ports": {
             "http": cfg.http_port,
             "rqlite_http": cfg.rqlite_http_port,

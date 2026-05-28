@@ -38,8 +38,8 @@ All commands assume you've run `uv sync` once at the repo root.
 
 | Command | What it does |
 |---|---|
-| `uv run dadar init` | Initialize a node folder in the current directory (writes `.node_id`, `config.toml`, creates `rqlite-data/`, `logs/`) |
-| `uv run dadar run [--bootstrap | --join <host:raft_port>] [--http-port N] [--rqlite-http-port N] [--rqlite-raft-port N]` | Supervise rqlite + FastAPI for **this** node folder. `--bootstrap` for the first node; `--join` for the rest. Note: rqlite v10's `-join` wants the **raft** address (`host:raft_port`), not the HTTP one. |
+| `uv run dadar init [--host IP] [--public-host IP] [--domain NAME]` | Initialize a node folder in the current directory (writes `.node_id`, `config.toml`, creates `rqlite-data/`, `logs/`). `--host` is the underlay/private IP this node advertises (default `127.0.0.1`); `--public-host`/`--domain` describe external ingress and land in the `nodes` registry. |
+| `uv run dadar run [--bootstrap | --join <host:raft_port>] [--http-port N] [--rqlite-http-port N] [--rqlite-raft-port N] [--host IP]` | Supervise rqlite + FastAPI for **this** node folder. `--bootstrap` for the first node; `--join` for the rest. Note: rqlite v10's `-join` wants the **raft** address (`host:raft_port`), not the HTTP one. uvicorn binds `--host` (loopback single-host; private IP on bare metal). |
 | `uv run dadar status` | Show node_id, leader, peers, last raft index for the current folder |
 | `uv run dadar shell` | Open an interactive rqlite shell against this node |
 | `uv run dadar stop` | Kill the running processes for this folder |
@@ -129,6 +129,7 @@ For your own app, see `instructions.md` "Building your own app on top of Dadar".
 ## Gotchas
 
 - rqlite binds **two** ports per node: HTTP (e.g. 4001) and raft (e.g. 4002). The FastAPI app binds a third (e.g. 8000). `dadar stage` picks non-colliding triplets per node.
+- **Cross-machine:** each node carries a `host` (underlay/private IP). When it's not loopback, rqlite binds `0.0.0.0` and *advertises* `host` (so peers reach raft at a routable address), and uvicorn binds `host`. The local FastAPI→rqlite client always uses loopback regardless. `host`/`public_host`/`domain` are persisted in the `nodes` table, so the cluster is self-describing (downstream proxies and ssh-jump tooling resolve a node's address from there). Single-host staging leaves `host=127.0.0.1` and behaves exactly as before.
 - `.node_id` must live in the **node folder**, not the repo. Each node folder is its own runtime instance even though the source code is shared.
 - rqlite is **eventually consistent for reads against followers** by default. The ORM uses `level=strong` for reads where a stale answer would be a bug (e.g. the `nodes` table). Document any deviation per call site.
 - Don't mock rqlite in tests. Spin up a real `rqlited` against a temp dir — the protocol is the contract.

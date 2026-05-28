@@ -51,16 +51,29 @@ def start(cfg: NodeConfig, node_id: str) -> subprocess.Popen:
 
 
 def _build_args(cfg: NodeConfig, node_id: str) -> list[str]:
+    bind = "0.0.0.0" if cfg.is_routable else "127.0.0.1"
     args = [
         str(binary_path()),
         "-node-id", node_id,
-        "-http-addr", f"127.0.0.1:{cfg.rqlite_http_port}",
-        "-raft-addr", f"127.0.0.1:{cfg.rqlite_raft_port}",
+        "-http-addr", f"{bind}:{cfg.rqlite_http_port}",
+        "-raft-addr", f"{bind}:{cfg.rqlite_raft_port}",
+        *_advertise(cfg),
     ]
     if cfg.join:
         args += ["-join", _normalize_join(cfg.join)]
     args.append(str(cfg.data_dir))
     return args
+
+
+def _advertise(cfg: NodeConfig) -> list[str]:
+    """On bare metal, bind 0.0.0.0 but advertise the private IP so peers across
+    the network reach raft/http at a routable address, not loopback."""
+    if not cfg.is_routable:
+        return []
+    return [
+        "-http-adv-addr", f"{cfg.host}:{cfg.rqlite_http_port}",
+        "-raft-adv-addr", f"{cfg.host}:{cfg.rqlite_raft_port}",
+    ]
 
 
 def _normalize_join(addr: str) -> str:

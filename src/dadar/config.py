@@ -11,10 +11,24 @@ class NodeConfig:
     rqlite_raft_port: int
     join: str | None = None
     bootstrap: bool = False
+    # host is the underlay/private IP this node advertises to peers (raft + the
+    # cross-node HTTP proxy + VXLAN endpoints). Defaults to loopback so
+    # single-host staging is unchanged. public_host/domain describe external
+    # ingress (ssh jump server, Caddy TLS).
+    host: str = "127.0.0.1"
+    public_host: str | None = None
+    domain: str | None = None
 
     @property
     def rqlite_url(self) -> str:
+        # The local FastAPI app always talks to its OWN rqlite over loopback,
+        # regardless of what the node advertises to peers.
         return f"http://127.0.0.1:{self.rqlite_http_port}"
+
+    @property
+    def is_routable(self) -> bool:
+        """True when this node advertises a real address, not loopback."""
+        return self.host not in (None, "127.0.0.1", "localhost")
 
     @property
     def node_id_file(self) -> Path:
@@ -37,7 +51,7 @@ def load(folder: Path) -> dict:
 
 
 def save(folder: Path, data: dict) -> None:
-    lines = [f"{k} = {_render(v)}" for k, v in data.items()]
+    lines = [f"{k} = {_render(v)}" for k, v in data.items() if v is not None]
     (folder / "config.toml").write_text("\n".join(lines) + "\n")
 
 

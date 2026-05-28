@@ -13,20 +13,18 @@ def ensure_tables(client: Client, tables: list[type[ORM]] | None = None) -> None
 
 def register_self(client: Client, node_id: str, cfg: NodeConfig) -> None:
     nodes = Nodes(client)
-    if nodes.docs.get(where={"node_id": node_id}) is not None:
-        nodes.docs.update(
-            where={"node_id": node_id},
-            set={
-                "http_port": cfg.http_port,
-                "rqlite_http_port": cfg.rqlite_http_port,
-                "rqlite_raft_port": cfg.rqlite_raft_port,
-            },
-        )
-        return
-    nodes.docs.insert({
-        "node_id": node_id,
+    fields = {
         "http_port": cfg.http_port,
         "rqlite_http_port": cfg.rqlite_http_port,
         "rqlite_raft_port": cfg.rqlite_raft_port,
+        "host": cfg.host,
+        "public_host": cfg.public_host,
+        "domain": cfg.domain,
+    }
+    if nodes.docs.get(where={"node_id": node_id}) is not None:
+        nodes.docs.update(where={"node_id": node_id}, set=fields)
+        return
+    nodes.docs.insert({
+        "node_id": node_id, **fields,
         "first_seen_at": datetime.now(timezone.utc).isoformat(),
     })

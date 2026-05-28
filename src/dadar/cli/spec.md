@@ -6,8 +6,8 @@ The `dadar` CLI. One file per subcommand, dispatched from `main.py`.
 
 | File | Command | What it does |
 |---|---|---|
-| `init_cmd.py` | `dadar init` | Initialize the current dir as a node folder. Writes `.node_id` (UUID), `config.toml`, makes `rqlite-data/` and `logs/`. Idempotent. Runs `scripts/install_rqlite.sh` if `bin/rqlited` is missing. |
-| `run_cmd.py` | `dadar run [--bootstrap \| --join URL] [--http-port] [--rqlite-http-port] [--rqlite-raft-port]` | Supervise rqlited + uvicorn for this folder. Writes `logs/dadar.pid`. Clean shutdown on Ctrl-C. |
+| `init_cmd.py` | `dadar init [--http-port] [--rqlite-http-port] [--rqlite-raft-port] [--host] [--public-host] [--domain]` | Initialize the current dir as a node folder. Writes `.node_id` (UUID), `config.toml`, makes `rqlite-data/` and `logs/`. Idempotent. Runs `scripts/install_rqlite.sh` if `bin/rqlited` is missing. `--host` is the underlay/private IP this node advertises (default `127.0.0.1`); `--public-host`/`--domain` are the external ingress, persisted for the cluster registry. |
+| `run_cmd.py` | `dadar run [--bootstrap \| --join URL] [--http-port] [--rqlite-http-port] [--rqlite-raft-port] [--host] [--public-host] [--domain]` | Supervise rqlited + uvicorn for this folder. Binds uvicorn to `host` (loopback single-host, private IP on bare metal). Writes `logs/dadar.pid`. Clean shutdown on Ctrl-C. CLI flags override `config.toml`. |
 | `status_cmd.py` | `dadar status` | Show `node_id`, leader, peers, raft last_index (from rqlite `/status`). |
 | `shell_cmd.py` | `dadar shell` | `exec`s the `rqlite` interactive client against this node. |
 | `stop_cmd.py` | `dadar stop` | Reads `logs/dadar.pid` and SIGTERMs it. |

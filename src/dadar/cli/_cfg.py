@@ -19,6 +19,9 @@ def load_cfg(folder: Path, overrides: dict | None = None) -> NodeConfig:
         rqlite_raft_port=data["rqlite_raft_port"],
         join=data.get("join"),
         bootstrap=data.get("bootstrap", False),
+        host=data.get("host", "127.0.0.1"),
+        public_host=data.get("public_host"),
+        domain=data.get("domain"),
     )
 
 

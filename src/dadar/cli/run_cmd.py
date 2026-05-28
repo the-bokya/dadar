@@ -12,7 +12,11 @@ from dadar.cli._cfg import load_cfg
 @click.option("--http-port", type=int, default=None)
 @click.option("--rqlite-http-port", type=int, default=None)
 @click.option("--rqlite-raft-port", type=int, default=None)
-def cmd(bootstrap, join, http_port, rqlite_http_port, rqlite_raft_port) -> None:
+@click.option("--host", default=None, help="Override the advertised underlay/private IP")
+@click.option("--public-host", default=None, help="Override the public IPv4")
+@click.option("--domain", default=None, help="Override the public domain name")
+def cmd(bootstrap, join, http_port, rqlite_http_port, rqlite_raft_port,
+        host, public_host, domain) -> None:
     """Supervise rqlited + FastAPI for the current node folder."""
     cfg = load_cfg(Path.cwd(), overrides={
         "http_port": http_port,
@@ -20,6 +24,9 @@ def cmd(bootstrap, join, http_port, rqlite_http_port, rqlite_raft_port) -> None:
         "rqlite_raft_port": rqlite_raft_port,
         "join": join,
         "bootstrap": bootstrap,
+        "host": host,
+        "public_host": public_host,
+        "domain": domain,
     })
     _run(cfg)
 
@@ -43,7 +50,10 @@ def _run(cfg) -> None:
         on_shutdown=user_app.on_shutdown,
     )
     try:
-        uvicorn.run(app, host="127.0.0.1", port=cfg.http_port, log_config=None)
+        # Bind the API to the node's own address: loopback for single-host
+        # staging, the private IP on bare metal so peers (and the local Caddy
+        # TLS front-end) can reach it without exposing a plaintext public port.
+        uvicorn.run(app, host=cfg.host, port=cfg.http_port, log_config=None)
     finally:
         supervisor.stop(running)
         _clear_pid(cfg.folder)

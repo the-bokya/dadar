@@ -17,7 +17,11 @@ DEFAULTS = {
 @click.option("--http-port", type=int, default=DEFAULTS["http_port"])
 @click.option("--rqlite-http-port", type=int, default=DEFAULTS["rqlite_http_port"])
 @click.option("--rqlite-raft-port", type=int, default=DEFAULTS["rqlite_raft_port"])
-def cmd(http_port: int, rqlite_http_port: int, rqlite_raft_port: int) -> None:
+@click.option("--host", default="127.0.0.1", help="Underlay/private IP advertised to peers")
+@click.option("--public-host", default=None, help="Public IPv4 (ssh jump / external ingress)")
+@click.option("--domain", default=None, help="Public domain name (TLS via Caddy)")
+def cmd(http_port: int, rqlite_http_port: int, rqlite_raft_port: int,
+        host: str, public_host: str | None, domain: str | None) -> None:
     """Initialize current directory as a Dadar node folder."""
     _ensure_rqlited()
     folder = Path.cwd()
@@ -28,8 +32,11 @@ def cmd(http_port: int, rqlite_http_port: int, rqlite_raft_port: int) -> None:
         "http_port": http_port,
         "rqlite_http_port": rqlite_http_port,
         "rqlite_raft_port": rqlite_raft_port,
+        "host": host,
+        "public_host": public_host,
+        "domain": domain,
     })
-    click.echo(f"initialized node {node_id} in {folder}")
+    click.echo(f"initialized node {node_id} in {folder} (host={host})")
 
 
 def _ensure_rqlited() -> None:
